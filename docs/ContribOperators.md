@@ -2665,12 +2665,12 @@ This version of the operator has been available since version 1 of the 'com.micr
 <dt><tt>scale</tt> : float</dt>
 <dd>Output scaling factor. When 0.0 (default) uses 1/sqrt(head_size_qk).</dd>
 <dt><tt>state_update_capacity</tt> : int</dt>
-<dd>Capacity C for compact contiguous-prefix transition capture, in [0, 8]. 0 (default) disables compact state-update outputs.</dd>
+<dd>Capacity C for compact contiguous-prefix transition capture, in [0, 32]. 0 (default) disables compact state-update outputs.</dd>
 <dt><tt>update_rule</tt> : string</dt>
 <dd>One of: 'linear', 'gated', 'delta', 'gated_delta'. Default is 'gated_delta'.</dd>
 </dl>
 
-#### Inputs (1 - 13)
+#### Inputs (1 - 14)
 
 <dl>
 <dt><tt>query</tt> : T</dt>
@@ -2699,6 +2699,8 @@ This version of the operator has been available since version 1 of the 'com.micr
 <dd>Deferred transitions in the state_update layout, shape (batch_size, state_update width). Provided together with pending_count; enables the deferred state-update mode.</dd>
 <dt><tt>pending_count</tt> (optional) : TI</dt>
 <dd>Number of leading pending transitions to fold into initial_state for each request, shape (batch_size). Clamped on device to [0, state_update_capacity].</dd>
+<dt><tt>tree_parent_ids</tt> (optional) : TI</dt>
+<dd>Optional 1D int32 tensor with shape (total_tokens) for speculative tree verification. For each non-empty sequence: if local index 0 equals -2, every token in that sequence must be -2 and standard linear order is used; otherwise the sequence must have length <= 32 and every local index t must satisfy -1 <= tree_parent_ids[t] < t (strict topological order), with state_update_capacity <= 32. Supported on CPU and CUDA (head_size_qk in {64, 128, 256}); unsupported on WebGPU.</dd>
 </dl>
 
 #### Outputs (1 - 3)
@@ -6955,7 +6957,7 @@ This version of the operator has been available since version 1 of the 'com.micr
 <dd>When non-zero, applies parameterless per-head RMSNorm (using qk_norm_epsilon) to V before cache write.</dd>
 </dl>
 
-#### Inputs (8 - 23)
+#### Inputs (8 - 24)
 
 <dl>
 <dt><tt>query</tt> : T</dt>
@@ -7004,6 +7006,8 @@ This version of the operator has been available since version 1 of the 'com.micr
 <dd>Optional per-head relative-query pre-clip scale [num_heads, d_rel].</dd>
 <dt><tt>position_ids</tt> (optional) : TI64</dt>
 <dd>Optional 1D int64 position IDs [num_tokens] for log-temperature scaling.</dd>
+<dt><tt>tree_parent_ids</tt> (optional) : S</dt>
+<dd>Optional 1D int32 tensor [num_tokens] for speculative tree verification. For each non-empty sequence: if local index 0 equals -2, every token in that sequence must be -2 and standard linear masking is used; otherwise the sequence must have length <= 32 and every local index t must satisfy -1 <= tree_parent_ids[t] < t (strict topological order: -1 for root or an earlier ancestor). Supported on CUDA (XQA speculative decode and portable paged decode; unsupported with relative bias).</dd>
 </dl>
 
 #### Outputs (1 - 3)
@@ -10166,12 +10170,12 @@ This version of the operator has been available since version 1 of the 'com.micr
 <dt><tt>state_slice_offset</tt> : int</dt>
 <dd>Starting channel offset within initial_state / final_state / state_update when multiple convolutions share a packed per-layer state tensor. Default is 0.</dd>
 <dt><tt>state_update_capacity</tt> : int</dt>
-<dd>Static number of compact contiguous-prefix transition values to expose per request. Valid range is [0, 8]. capture_count is required exactly when this is positive.</dd>
+<dd>Static number of compact contiguous-prefix transition values to expose per request. Valid range is [0, 32]. capture_count is required exactly when this is positive.</dd>
 <dt><tt>total_state_channels</tt> : int</dt>
 <dd>Total channel width of final_state / state_update when packing multiple convolutions (0 = same as input channels).</dd>
 </dl>
 
-#### Inputs (5 - 13)
+#### Inputs (5 - 14)
 
 <dl>
 <dt><tt>input</tt> : T</dt>
@@ -10200,6 +10204,8 @@ This version of the operator has been available since version 1 of the 'com.micr
 <dd>Optional pending transition values with the same shape as state_update that are applied to initial_state before this call's tokens.</dd>
 <dt><tt>pending_count</tt> (optional) : M</dt>
 <dd>Optional device int32 tensor with shape (batch_size): number of leading pending_state_update slots to apply per request. Required exactly when pending_state_update is present.</dd>
+<dt><tt>tree_parent_ids</tt> (optional) : M</dt>
+<dd>Optional 1D int32 tensor with shape (total_tokens) for speculative tree verification. For each non-empty sequence: if local index 0 equals -2, every token in that sequence must be -2 and standard linear order is used; otherwise the sequence must have length <= 32 and every local index t must satisfy -1 <= tree_parent_ids[t] < t (strict topological order). Supported on CPU and CUDA (basic mode, dilation=1, kernel_size<=8).</dd>
 </dl>
 
 #### Outputs (2 - 3)
